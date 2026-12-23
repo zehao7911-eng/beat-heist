@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0c111e" />
-  <title>BEAT HEIST — 3D Jazz Museum Caper</title>
+  <meta name="theme-color" content="#080c17" />
+  <title>BEAT HEIST — 3D Grand Louvre Jazz Caper</title>
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="state-ready">
   <canvas id="game-canvas" aria-label="Beat Heist 3D Canvas"></canvas>
 
   <div id="ui-layer">
-    <!-- Top Bar -->
+    <!-- Top Editorial HUD Bar -->
     <header id="top-bar">
       <div id="hud-left">
         <div class="score-block">
@@ -26,10 +26,10 @@
       </div>
 
       <div id="hud-progress-wrap">
-        <div id="hud-phase-tag">INFILTRATION</div>
+        <div id="hud-phase-tag">ACT I · SKYLIGHT RAPPEL</div>
         <div class="progress-rail">
           <div id="hud-progress-fill"></div>
-          <div class="crown-marker" title="Crown Vault">♛</div>
+          <div class="crown-marker" title="Clockwork Vault">♛</div>
         </div>
       </div>
 
@@ -47,27 +47,34 @@
       </button>
     </header>
 
-    <!-- Diegetic In-Play Action Cue Banner -->
+    <!-- Diegetic Beat Timing & Action Cue Banner -->
     <div id="cue-banner" class="hidden">
       <div id="cue-icon">▲</div>
       <div class="cue-texts">
-        <div id="cue-title">TAP · VAULT</div>
-        <div id="cue-sub">Leap the ruby beam</div>
+        <div id="cue-title">TAP · ROPE TWIST</div>
+        <div id="cue-sub">Timing ring closes on beat</div>
       </div>
-      <div id="freeze-meter-wrap" class="hidden">
-        <div id="freeze-meter-fill"></div>
+      <div id="beat-gauge-wrap">
+        <div id="beat-gauge-fill"></div>
+        <div id="beat-gauge-mark"></div>
       </div>
     </div>
 
-    <!-- Floating Rhythm Feedback Callout -->
+    <!-- Floating Feedback Callout -->
     <div id="judge-pop" class="hidden">MAGNIFIQUE!</div>
 
-    <!-- Minimal Open-and-Play Art-Deco Title Overlay (No multi-page tutorial!) -->
+    <!-- Act Transition Cinema Title Card (subtle 1-second serif card between Acts!) -->
+    <div id="act-toast" class="hidden">
+      <div id="act-toast-num">ACT II</div>
+      <div id="act-toast-name">THE GRAND ROTUNDA</div>
+    </div>
+
+    <!-- Open-and-Play Art-Deco Title Overlay (Framed cleanly around the Skylight Rotunda Drop!) -->
     <section id="ready-overlay">
       <div class="deco-header">
-        <div class="deco-eyebrow">PARIS · 1928 · GRAND GALLERY</div>
+        <div class="deco-eyebrow">PARIS · 1928 · GRAND ROTUNDA</div>
         <h1 class="deco-title">BEAT HEIST</h1>
-        <p class="deco-tagline">Vault lasers · Slide curtains · Freeze as a statue</p>
+        <p class="deco-tagline">Rappel · Crack the Clockwork Vault · Steal the Crown</p>
       </div>
 
       <div class="ready-bottom">
@@ -77,7 +84,7 @@
             <span class="tp-bpm">108 BPM</span>
           </button>
           <button type="button" class="track-pill" data-track="1">
-            <span class="tp-name">CASINO</span>
+            <span class="tp-name">PALAIS</span>
             <span class="tp-bpm">118 BPM</span>
           </button>
           <button type="button" class="track-pill" data-track="2">
@@ -88,28 +95,28 @@
 
         <button id="btn-start" type="button" class="cta-gold">
           <span class="cta-diamond">◆</span>
-          <span>TAP ANYWHERE TO HEIST</span>
+          <span>DROP IN · START HEIST</span>
           <span class="cta-diamond">◆</span>
         </button>
 
         <div class="mini-legend">
-          <span><b>TAP</b> Vault</span>
+          <span><b>TAP</b> Vault / Crack</span>
           <span class="dot">·</span>
-          <span><b>SWIPE</b> Slide</span>
+          <span><b>SWIPE</b> Slide / Snatch</span>
           <span class="dot">·</span>
-          <span><b>HOLD</b> Statue</span>
+          <span><b>HOLD</b> Freeze</span>
         </div>
       </div>
     </section>
 
-    <!-- Shareable Art-Deco Ending Dossier Card (anchored low to frame 3D diorama above!) -->
+    <!-- Shareable Ending Dossier Card (anchored low to frame 3D Eiffel Balcony / Golden Cage!) -->
     <section id="reveal-overlay" class="hidden">
       <div class="result-card">
         <div class="result-top">
           <div id="res-rank-badge" class="rank-seal">S</div>
           <div class="result-headlines">
             <div id="res-verdict" class="res-verdict">PHANTOM LEGEND</div>
-            <div id="res-quip" class="res-quip">Left nothing behind but a crimson rose.</div>
+            <div id="res-quip" class="res-quip">Vanished into the Paris moonlight. Only a crimson rose remains.</div>
           </div>
         </div>
 
