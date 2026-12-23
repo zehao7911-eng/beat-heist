@@ -54,11 +54,10 @@ export class HeistPostFX {
     this.orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const quadGeo = new THREE.PlaneGeometry(2, 2);
 
-    // 1. Warm Champagne & Ruby Threshold Extract
     this.brightMat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null },
-        uThreshold: { value: this.useHDR ? 0.88 : 0.72 },
+        uThreshold: { value: this.useHDR ? 0.92 : 0.76 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -79,7 +78,6 @@ export class HeistPostFX {
       depthWrite: false,
     });
 
-    // 2. Separable Gaussian Blur
     this.blurMat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null },
@@ -98,10 +96,10 @@ export class HeistPostFX {
         void main() {
           vec2 off = uTexel * uDir;
           vec3 sum = texture2D(tDiffuse, vUv).rgb * 0.227027;
-          sum += texture2D(tDiffuse, vUv + off * 1.384615).rgb * 0.316216;
-          sum += texture2D(tDiffuse, vUv - off * 1.384615).rgb * 0.316216;
-          sum += texture2D(tDiffuse, vUv + off * 3.230769).rgb * 0.070270;
-          sum += texture2D(tDiffuse, vUv - off * 3.230769).rgb * 0.070270;
+          sum += texture2D(tDiffuse, vUv + off * 1.4).rgb * 0.316216;
+          sum += texture2D(tDiffuse, vUv - off * 1.4).rgb * 0.316216;
+          sum += texture2D(tDiffuse, vUv + off * 3.25).rgb * 0.070270;
+          sum += texture2D(tDiffuse, vUv - off * 3.25).rgb * 0.070270;
           gl_FragColor = vec4(sum, 1.0);
         }
       `,
@@ -109,13 +107,13 @@ export class HeistPostFX {
       depthWrite: false,
     });
 
-    // 3. Parisian Film-Noir Composite (Warm ACES Filmic + Golden Bloom + Vintage Vignette + Alarm Pulse)
+    // Cinema Noir Parisian Film Grade (Warm Champagne Highlights + Deep Midnight Shadows + Subtle Anamorphic Gold Glint)
     this.compMat = new THREE.ShaderMaterial({
       uniforms: {
         tScene: { value: this.sceneRT.texture },
         tBloom: { value: this.bloomA.texture },
-        uBloomStrength: { value: this.useHDR ? 0.52 : 0.34 },
-        uExposure: { value: 1.08 },
+        uBloomStrength: { value: this.useHDR ? 0.56 : 0.36 },
+        uExposure: { value: 1.12 },
         uAlarm: { value: 0.0 },
         uFreezeTint: { value: 0.0 },
       },
@@ -146,32 +144,30 @@ export class HeistPostFX {
           vec3 bloom = texture2D(tBloom, vUv).rgb;
           col += bloom * uBloomStrength;
 
-          // Warm Parisian cinema color grade (champagne highs, deep velvet navy lows — ZERO cyan)
           col *= uExposure;
           col = aces(col);
           col = pow(col, vec3(1.0 / 2.2));
 
-          // Warm golden-amber film shadow/highlight kiss
-          col.r *= 1.03;
-          col.g *= 1.005;
-          col.b *= 0.965;
+          // Luxurious warm Parisian cinema contrast (golden mids, velvet indigo shadows — ZERO cyber cyan!)
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 shadowTint = vec3(0.95, 0.97, 1.06);
+          vec3 highTint = vec3(1.05, 1.01, 0.93);
+          col *= mix(shadowTint, highTint, smoothstep(0.15, 0.85, luma));
 
-          // Subtle marble-gold vignette when frozen as a statue
           vec2 d = vUv - 0.5;
           float dist = dot(d, d);
-          float vig = smoothstep(0.68, 0.14, dist);
-          col *= mix(0.66, 1.04, vig);
+          float vig = smoothstep(0.68, 0.12, dist);
+          col *= mix(0.58, 1.05, vig);
 
-          // Dramatic crimson museum alarm edge wash during escape or busted!
           if (uAlarm > 0.001) {
-            float edge = smoothstep(0.12, 0.58, dist);
-            col = mix(col, vec3(0.86, 0.08, 0.14), edge * uAlarm * 0.42);
+            float edge = smoothstep(0.10, 0.56, dist);
+            col = mix(col, vec3(0.84, 0.07, 0.14), edge * uAlarm * 0.45);
           }
 
-          // Subtle antique gold warmth when holding statue disguise
           if (uFreezeTint > 0.001) {
-            float edge = smoothstep(0.18, 0.62, dist);
-            col = mix(col, vec3(0.95, 0.82, 0.52), edge * uFreezeTint * 0.22);
+            // Vintage champagne monocle-freeze warmth!
+            float edge = smoothstep(0.16, 0.58, dist);
+            col = mix(col, vec3(0.94, 0.80, 0.48), edge * uFreezeTint * 0.28);
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -212,17 +208,17 @@ export class HeistPostFX {
       r.render(this.brightScene, this.orthoCam);
 
       this.blurMat.uniforms.tDiffuse.value = this.bloomA.texture;
-      this.blurMat.uniforms.uDir.value.set(1.2, 0);
+      this.blurMat.uniforms.uDir.value.set(1.25, 0);
       r.setRenderTarget(this.bloomB);
       r.render(this.blurScene, this.orthoCam);
 
       this.blurMat.uniforms.tDiffuse.value = this.bloomB.texture;
-      this.blurMat.uniforms.uDir.value.set(0, 1.2);
+      this.blurMat.uniforms.uDir.value.set(0, 1.25);
       r.setRenderTarget(this.bloomA);
       r.render(this.blurScene, this.orthoCam);
     }
 
-    this.compMat.uniforms.uBloomStrength.value = reduced ? 0.0 : (this.useHDR ? 0.52 : 0.34);
+    this.compMat.uniforms.uBloomStrength.value = reduced ? 0.0 : (this.useHDR ? 0.56 : 0.36);
     this.compMat.uniforms.uAlarm.value = alarm;
     this.compMat.uniforms.uFreezeTint.value = freezeTint;
 
