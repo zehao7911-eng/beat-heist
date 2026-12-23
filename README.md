@@ -1,20 +1,14 @@
-# BEAT HEIST — 3D Jazz Museum Caper
+# BEAT HEIST — 3D Grand Louvre Jazz Caper
 
-An original mobile-portrait-first 3D Music Rhythm game styled after a 1920s Parisian Art-Deco midnight museum caper.
+An original mobile-portrait-first **first-person 4-Act 3D Music Rhythm** heist game set inside a 1920s Parisian Beaux-Arts Grand Rotunda (100% Art-Deco Noir, zero cyberpunk).
 
-## How to Play
-- **TAP** on the beat to **Vault** over low ruby laser tripwires.
-- **SWIPE** on the beat to **Limbo Slide** beneath ornate high laser curtains.
-- **HOLD** when golden gallery spotlights sweep down to **Freeze as a Classical Marble Statue** — move early and get caught in the golden security cage!
-- **SNATCH THE IMPERIAL CROWN** in the Grand Rotunda (leaving behind a crimson rose calling card) and sprint through the Crimson Alarm Escape onto the moonlit Parisian terrace!
+## 4-Act Cinematic Heist
+1. **Act I · Skylight Rappel**: Descend on a braided silk rope through the ribbed Beaux-Arts glass skylight dome, twisting and swinging past rotating ruby laser webs while freezing breathless for sweeping golden searchlights.
+2. **Act II · The Grand Rotunda**: Glide around the obsidian-and-gold compass marble promenade past fluted Corinthian columns, baroque chiaroscuro oil paintings, and cascading crystal chandeliers — raising a gilded Venetian Opera Mask to freeze past searchlights!
+3. **Act III · Clockwork Vault**: Crack 3 interlocking toothed brass clockwork gears & Roman-numeral tumblers on the beat, sweep away the crystal bell jar, snatch the Imperial Baroque Crown, and leave a crimson velvet rose calling card.
+4. **Act IV · Alarm Escape**: Race through the crimson-lit rotunda clutching the sparkling Imperial Crown and leap out onto a moonlit Parisian terrace overlooking a true 3D X-lattice Eiffel Tower!
 
 ## Tracks
-1. **LOUVRE MIDNIGHT** — Noir Swing (`108 BPM`)
-2. **MONTE CARLO** — Big Band (`118 BPM`)
-3. **ROYAL VAULT** — Lupin Chase (`128 BPM`)
-
-## Tech Stack
-- 100% self-hosted Three.js (`vendor/three.module.min.js`) — zero external CDN dependencies
-- Procedural PBR Art-Deco marble, velvet, brass, walnut & miniature gallery oil paintings
-- Procedural Web Audio 1920s Jazz-Funk Big Band synthesizer (upright walking bass, brushed snare, swing ride, vibraphone & muted brass)
-- Custom GLSL volumetric theater spotlights & warm ACES filmic post-processing
+- **LOUVRE DOME** — Noir Swing (`108 BPM`)
+- **GRAND PALAIS** — Big Band (`118 BPM`)
+- **ROYAL VAULT** — Lupin Chase (`128 BPM`)
