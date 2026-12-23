@@ -332,21 +332,20 @@ function createFirstPersonGlovesRig(textures) {
   const buildGlovedHand = (side) => {
     const hand = new THREE.Group();
 
-    // Sleek tailored midnight velvet tuxedo sleeve angled gracefully DOWNWARD & OUTWARD (never blocks glove!)
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.44, 14), sleeveVelvetMat);
-    sleeve.rotation.x = Math.PI * 0.34;
-    sleeve.rotation.z = side * -0.18;
-    sleeve.position.set(side * 0.04, -0.11, 0.21);
+    // Sleek slender midnight-velvet sleeve joined FLUSH behind white French cuff (ZERO exposed white cylinder cap!)
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 0.48, 14), sleeveVelvetMat);
+    sleeve.rotation.x = Math.PI / 2;
+    sleeve.position.set(0, -0.008, 0.30);
     hand.add(sleeve);
 
-    // Crisp white dress-shirt French cuff + gleaming Gold Art-Deco Cufflink clearly visible!
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.041, 0.085, 14), cuffShirtMat);
-    cuff.rotation.x = Math.PI * 0.42;
-    cuff.position.set(side * 0.008, -0.025, 0.055);
+    // Crisp white dress-shirt French cuff tucked cleanly between glove and midnight sleeve + gleaming Gold Cufflink!
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.040, 0.075, 14), cuffShirtMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.set(0, -0.006, 0.052);
     hand.add(cuff);
 
     const cufflink = new THREE.Mesh(new THREE.OctahedronGeometry(0.017, 0), goldMat);
-    cufflink.position.set(side * 0.043, -0.022, 0.055);
+    cufflink.position.set(side * 0.042, -0.006, 0.052);
     hand.add(cufflink);
 
     // Sculpted tailored white kid-leather palm
@@ -1733,9 +1732,9 @@ export class MuseumScene {
         lx = -0.12; rx = 0.09; ry = -0.24; rrz = 0.52 * this.swipeDir;
       }
     } else if (inVictory) {
-      // Triumphant Parisian Balcony Poster Shot: Full White-Gloved Palm + 100% Uncropped Imperial Crown centered cleanly above Result Card!
-      const bob = Math.sin(time * 2.2) * 0.010;
-      lx = -0.045; ly = -0.105 + bob; lz = -0.84; lrx = 0.10; lry = 0.24; lrz = -0.05;
+      // Triumphant Parisian Balcony Poster Shot: Graceful side-angled White Glove + Gold Cufflink presenting Imperial Crown!
+      const bob = Math.sin(time * 2.2) * 0.009;
+      lx = -0.068; ly = -0.135 + bob; lz = -0.86; lrx = -0.22; lry = 0.58; lrz = -0.14;
       rx = 0.24; ry = -0.44; rz = -0.74; rrx = 0.2; rry = -0.3; rrz = 0.1;
     } else if (inCaught) {
       // Sheepishly gripping two vertical brass bars of the Birdcage inside portrait frame!
