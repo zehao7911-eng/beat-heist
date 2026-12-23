@@ -7,7 +7,7 @@ function makeCanvas(w, h) {
   return c;
 }
 
-function createNoise(seed = 1337) {
+function createNoise(seed = 2026) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -15,7 +15,7 @@ function createNoise(seed = 1337) {
   };
 }
 
-function drawMarbleVeins(ctx, w, h, color, count, rng, alpha = 0.22) {
+function drawOrganicVeins(ctx, w, h, color, count, rng, alpha = 0.24, maxWidth = 2.4) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.globalAlpha = alpha;
@@ -24,305 +24,207 @@ function drawMarbleVeins(ctx, w, h, color, count, rng, alpha = 0.22) {
     let x = rng() * w;
     let y = rng() * h;
     ctx.moveTo(x, y);
-    ctx.lineWidth = 0.7 + rng() * 2.1;
-    const steps = 6 + Math.floor(rng() * 8);
-    const dir = (rng() - 0.5) * 1.4;
-    for (let s = 0; s < steps; s++) {
-      x += (w / steps) * (0.6 + rng() * 0.6) * (dir >= 0 ? 1 : -1);
-      y += (h / steps) * (0.4 + rng() * 0.9);
-      const cx = x + (rng() - 0.5) * 32;
-      const cy = y + (rng() - 0.5) * 32;
-      ctx.quadraticCurveTo(cx, cy, x, y);
+    ctx.lineWidth = 0.5 + rng() * maxWidth;
+    const segs = 7 + Math.floor(rng() * 8);
+    const angleBase = rng() * Math.PI * 2;
+    for (let k = 0; k < segs; k++) {
+      const a = angleBase + (rng() - 0.5) * 1.1;
+      const dist = 24 + rng() * 58;
+      const nx = x + Math.cos(a) * dist;
+      const ny = y + Math.sin(a) * dist;
+      ctx.quadraticCurveTo((x + nx) * 0.5 + (rng() - 0.5) * 28, (y + ny) * 0.5 + (rng() - 0.5) * 28, nx, ny);
+      x = nx;
+      y = ny;
     }
     ctx.stroke();
   }
   ctx.restore();
 }
 
-function createCheckeredMarbleTextures() {
-  const size = 512;
+// 1024px Grand Louvre Rotunda Floor: Nero Marquina Obsidian Marble + Champagne-Gold Art-Deco Compass Star Inlay!
+function createRotundaFloorTextures() {
+  const size = 1024;
   const diff = makeCanvas(size, size);
   const ctx = diff.getContext('2d');
-  const bump = makeCanvas(size, size);
-  const bctx = bump.getContext('2d');
   const rough = makeCanvas(size, size);
   const rctx = rough.getContext('2d');
-  const rng = createNoise(4219);
+  const rng = createNoise(8812);
 
-  const tiles = 4;
-  const step = size / tiles;
+  const cx = size * 0.5;
+  const cy = size * 0.5;
 
-  for (let ty = 0; ty < tiles; ty++) {
-    for (let tx = 0; tx < tiles; tx++) {
-      const isLight = (tx + ty) % 2 === 0;
-      const x0 = tx * step;
-      const y0 = ty * step;
+  // Deep luxurious obsidian marble radial base (rich moody noir — ZERO harsh cartoon checkers!)
+  const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.52);
+  bg.addColorStop(0, '#242228');
+  bg.addColorStop(0.32, '#171923');
+  bg.addColorStop(0.68, '#10141f');
+  bg.addColorStop(1, '#0a0d16');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
 
-      // Base tile color: Cream Carrara vs Midnight Nero Marquina
-      const grad = ctx.createLinearGradient(x0, y0, x0 + step, y0 + step);
-      if (isLight) {
-        grad.addColorStop(0, '#efe6d4');
-        grad.addColorStop(0.5, '#e6dac2');
-        grad.addColorStop(1, '#ddd0b6');
-      } else {
-        grad.addColorStop(0, '#1a2030');
-        grad.addColorStop(0.5, '#131826');
-        grad.addColorStop(1, '#0e1320');
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(x0, y0, step, step);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x0 + 2, y0 + 2, step - 4, step - 4);
-      ctx.clip();
-      if (isLight) {
-        drawMarbleVeins(ctx, size, size, '#b39f80', 10, rng, 0.24);
-        drawMarbleVeins(ctx, size, size, '#ffffff', 6, rng, 0.22);
-      } else {
-        drawMarbleVeins(ctx, size, size, '#c7a45b', 7, rng, 0.26);
-        drawMarbleVeins(ctx, size, size, '#5a6680', 8, rng, 0.16);
-      }
-      ctx.restore();
-
-      // Subtle brass Art-Deco grout border
-      ctx.strokeStyle = 'rgba(196, 158, 86, 0.58)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x0 + 1, y0 + 1, step - 2, step - 2);
-
-      // Bump: recessed grout lines + slight stone grain
-      bctx.fillStyle = '#dcdcdc';
-      bctx.fillRect(x0, y0, step, step);
-      bctx.strokeStyle = '#606060';
-      bctx.lineWidth = 3;
-      bctx.strokeRect(x0 + 1, y0 + 1, step - 2, step - 2);
-
-      // Roughness: high-polish marble (darker = glossier), rougher grout
-      rctx.fillStyle = isLight ? '#3a3a3a' : '#262626';
-      rctx.fillRect(x0, y0, step, step);
-      rctx.strokeStyle = '#b0b0b0';
-      rctx.lineWidth = 3;
-      rctx.strokeRect(x0 + 1, y0 + 1, step - 2, step - 2);
-    }
+  // Subtle alternating stone wedges in cream-taupe & midnight obsidian
+  const wedges = 16;
+  for (let i = 0; i < wedges; i++) {
+    const a0 = (i / wedges) * Math.PI * 2;
+    const a1 = ((i + 1) / wedges) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, size * 0.49, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(218, 200, 168, 0.14)' : 'rgba(12, 16, 28, 0.24)';
+    ctx.fill();
   }
 
-  // Subtle organic polish variations
-  for (let i = 0; i < 60; i++) {
+  // Concentric marble inlay rings (ivory travertine & deep bordeaux marble ring)
+  const drawRing = (rIn, rOut, color) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rIn, 0, Math.PI * 2, true);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  drawRing(118, 152, '#2a161c'); // Bordeaux marble inner band
+  drawRing(245, 292, '#d5c6ab'); // Warm antique travertine gallery walk ring
+  drawRing(296, 314, '#1b1d28');
+  drawRing(420, 456, '#c5b498');
+
+  // Rich organic gold & ivory marble veining across the entire slab
+  drawOrganicVeins(ctx, size, size, '#d8b468', 36, rng, 0.22, 1.8);
+  drawOrganicVeins(ctx, size, size, '#f2e8d4', 24, rng, 0.14, 1.4);
+
+  // Art-Deco Engraved Champagne-Gold 16-Point Sunburst Compass Medallion!
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 16; i++) {
+    ctx.rotate((Math.PI * 2) / 16);
+    const longTip = i % 2 === 0 ? 238 : 178;
+    ctx.beginPath();
+    ctx.moveTo(0, -48);
+    ctx.lineTo(13, -108);
+    ctx.lineTo(0, -longTip);
+    ctx.lineTo(-13, -108);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(222, 182, 96, 0.65)' : 'rgba(182, 140, 66, 0.35)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246, 218, 142, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Crisp gold filigree concentric trim lines
+  [118, 152, 245, 292, 420, 456].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(232, 194, 108, 0.78)';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+  });
+
+  // High-polish mirror-like marble roughness map (very glossy dark stone = 0.14..0.24, brushed gold = 0.32)
+  rctx.fillStyle = '#242424';
+  rctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 90; i++) {
     const x = rng() * size;
     const y = rng() * size;
-    const r = 16 + rng() * 44;
-    const g = rctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(90,90,90,0.16)');
-    g.addColorStop(1, 'rgba(90,90,90,0)');
+    const rad = 22 + rng() * 68;
+    const g = rctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, 'rgba(68,68,68,0.22)');
+    g.addColorStop(1, 'rgba(68,68,68,0)');
     rctx.fillStyle = g;
-    rctx.fillRect(x - r, y - r, r * 2, r * 2);
+    rctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
+  [118, 152, 245, 292, 420, 456].forEach((r) => {
+    rctx.beginPath();
+    rctx.arc(cx, cy, r, 0, Math.PI * 2);
+    rctx.strokeStyle = '#686868';
+    rctx.lineWidth = 5;
+    rctx.stroke();
+  });
 
   const map = new THREE.CanvasTexture(diff);
-  const bumpMap = new THREE.CanvasTexture(bump);
   const roughnessMap = new THREE.CanvasTexture(rough);
-  [map, bumpMap, roughnessMap].forEach((t) => {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
-  });
   map.colorSpace = THREE.SRGBColorSpace;
-  return { map, bumpMap, roughnessMap };
+  map.anisotropy = 4;
+  roughnessMap.anisotropy = 4;
+  return { map, roughnessMap };
 }
 
-function createVelvetCarpetTextures() {
-  const w = 512;
-  const h = 512;
-  const diff = makeCanvas(w, h);
-  const ctx = diff.getContext('2d');
-  const bump = makeCanvas(w, h);
-  const bctx = bump.getContext('2d');
-  const rng = createNoise(9182);
+// Engraved Art-Deco Clockwork Safe Dial (Roman Numerals & Sunburst Etching!)
+function createClockworkDialTexture() {
+  const size = 512;
+  const c = makeCanvas(size, size);
+  const ctx = c.getContext('2d');
+  const cx = 256;
+  const cy = 256;
 
-  // Rich Parisian crimson velvet base
-  const grad = ctx.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, '#5a0b18');
-  grad.addColorStop(0.14, '#7d1123');
-  grad.addColorStop(0.5, '#92152a');
-  grad.addColorStop(0.86, '#7d1123');
-  grad.addColorStop(1, '#5a0b18');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+  // Dark bronze-obsidian lacquered dial plate
+  const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, 250);
+  g.addColorStop(0, '#30251a');
+  g.addColorStop(0.55, '#191414');
+  g.addColorStop(1, '#0e0c10');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
 
-  // Subtle velvet nap grain
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 3600; i++) {
-    const x = rng() * w;
-    const y = rng() * h;
-    const v = rng() > 0.5 ? 'rgba(255,215,190,0.035)' : 'rgba(20,0,8,0.06)';
-    ctx.fillStyle = v;
-    ctx.fillRect(x, y, 2, 5);
-    const bv = Math.floor(110 + rng() * 36);
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-    bctx.fillRect(x, y, 2, 4);
-  }
-
-  // Subtle Art-Deco damask diamond weave down center
-  ctx.strokeStyle = 'rgba(220, 172, 86, 0.14)';
-  ctx.lineWidth = 2;
-  const step = 64;
-  for (let y = 0; y <= h; y += step) {
+  // Fine Art-Deco sunburst guilloché rays
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 60; i++) {
+    ctx.rotate((Math.PI * 2) / 60);
+    ctx.strokeStyle = i % 5 === 0 ? 'rgba(244, 206, 118, 0.72)' : 'rgba(210, 168, 84, 0.25)';
+    ctx.lineWidth = i % 5 === 0 ? 3 : 1.2;
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, y - 22);
-    ctx.lineTo(w * 0.5 + 34, y);
-    ctx.lineTo(w * 0.5, y + 22);
-    ctx.lineTo(w * 0.5 - 34, y);
-    ctx.closePath();
+    ctx.moveTo(0, -182);
+    ctx.lineTo(0, i % 5 === 0 ? -224 : -206);
     ctx.stroke();
   }
+  ctx.restore();
 
-  // Gold embroidered Art-Deco runner trim on left & right edges
-  const drawBorder = (xEdge, dir) => {
-    ctx.fillStyle = '#d4aa55';
-    ctx.fillRect(xEdge, 0, 14 * dir, h);
-    ctx.fillStyle = '#5a0b18';
-    ctx.fillRect(xEdge + 18 * dir, 0, 5 * dir, h);
-    ctx.fillStyle = '#e7c574';
-    ctx.fillRect(xEdge + 26 * dir, 0, 6 * dir, h);
-
-    // Repeating Art-Deco stepped frets along the border
-    ctx.strokeStyle = '#f2d892';
-    ctx.lineWidth = 2.5;
-    for (let y = 0; y < h; y += 32) {
-      ctx.beginPath();
-      const bx = xEdge + 38 * dir;
-      ctx.moveTo(bx, y + 4);
-      ctx.lineTo(bx + 12 * dir, y + 4);
-      ctx.lineTo(bx + 12 * dir, y + 20);
-      ctx.lineTo(bx + 4 * dir, y + 20);
-      ctx.lineTo(bx + 4 * dir, y + 12);
-      ctx.stroke();
-    }
-
-    bctx.fillStyle = '#c8c8c8';
-    bctx.fillRect(xEdge, 0, 14 * dir, h);
-    bctx.fillRect(xEdge + 26 * dir, 0, 6 * dir, h);
-  };
-  drawBorder(12, 1);
-  drawBorder(w - 12, -1);
-
-  const map = new THREE.CanvasTexture(diff);
-  const bumpMap = new THREE.CanvasTexture(bump);
-  [map, bumpMap].forEach((t) => {
-    t.wrapS = THREE.ClampToEdgeWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
-  });
-  map.colorSpace = THREE.SRGBColorSpace;
-  return { map, bumpMap };
-}
-
-function createGalleryWallTextures() {
-  const w = 512;
-  const h = 512;
-  const diff = makeCanvas(w, h);
-  const ctx = diff.getContext('2d');
-  const bump = makeCanvas(w, h);
-  const bctx = bump.getContext('2d');
-  const rng = createNoise(7731);
-
-  // Upper damask wallpaper: Parisian midnight-slate / deep emerald navy
-  const upperGrad = ctx.createLinearGradient(0, 0, 0, h * 0.68);
-  upperGrad.addColorStop(0, '#151f2d');
-  upperGrad.addColorStop(0.5, '#1b2838');
-  upperGrad.addColorStop(1, '#141e2b');
-  ctx.fillStyle = upperGrad;
-  ctx.fillRect(0, 0, w, h * 0.68);
-
-  // Art-Deco vertical gilded fan / pinstripe damask
-  ctx.strokeStyle = 'rgba(214, 174, 96, 0.14)';
-  ctx.lineWidth = 1.6;
-  for (let x = 0; x < w; x += 64) {
+  // Concentric gold trim rings
+  [112, 168, 228, 242].forEach((r, idx) => {
     ctx.beginPath();
-    ctx.moveTo(x + 32, 0);
-    ctx.lineTo(x + 32, h * 0.68);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = idx % 2 === 0 ? '#e8c26b' : '#9c7530';
+    ctx.lineWidth = idx === 2 ? 4 : 2.2;
     ctx.stroke();
-    for (let y = 32; y < h * 0.65; y += 64) {
-      for (let r = 10; r <= 26; r += 8) {
-        ctx.beginPath();
-        ctx.arc(x + 32, y, r, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-      }
-    }
-  }
-
-  // Champagne-gold chair rail molding
-  const railY = Math.floor(h * 0.68);
-  const railGrad = ctx.createLinearGradient(0, railY - 8, 0, railY + 12);
-  railGrad.addColorStop(0, '#9c7332');
-  railGrad.addColorStop(0.45, '#e8c474');
-  railGrad.addColorStop(1, '#6f4e1e');
-  ctx.fillStyle = railGrad;
-  ctx.fillRect(0, railY - 8, w, 20);
-
-  // Lower Parisian dark walnut wainscot paneling
-  const woodGrad = ctx.createLinearGradient(0, railY + 12, 0, h);
-  woodGrad.addColorStop(0, '#2e1d15');
-  woodGrad.addColorStop(0.5, '#251610');
-  woodGrad.addColorStop(1, '#190e0a');
-  ctx.fillStyle = woodGrad;
-  ctx.fillRect(0, railY + 12, w, h - railY - 12);
-
-  // Wood grain streaks + recessed walnut panels
-  for (let i = 0; i < 600; i++) {
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(92,58,34,0.14)' : 'rgba(12,6,3,0.18)';
-    ctx.fillRect(rng() * w, railY + 12 + rng() * (h - railY - 12), 28 + rng() * 60, 1.5);
-  }
-  for (let p = 0; p < 2; p++) {
-    const px = 28 + p * 256;
-    const py = railY + 30;
-    const pw = 200;
-    const ph = h - railY - 56;
-    ctx.strokeStyle = 'rgba(202, 160, 84, 0.36)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(px, py, pw, ph);
-    ctx.strokeStyle = 'rgba(10, 5, 2, 0.55)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(px + 6, py + 6, pw - 12, ph - 12);
-  }
-
-  // Bump map matching molding & panels
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, w, h);
-  bctx.fillStyle = '#e8e8e8';
-  bctx.fillRect(0, railY - 8, w, 20);
-  for (let p = 0; p < 2; p++) {
-    bctx.strokeStyle = '#c0c0c0';
-    bctx.lineWidth = 6;
-    bctx.strokeRect(28 + p * 256, railY + 30, 200, h - railY - 56);
-  }
-
-  const map = new THREE.CanvasTexture(diff);
-  const bumpMap = new THREE.CanvasTexture(bump);
-  [map, bumpMap].forEach((t) => {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.ClampToEdgeWrapping;
-    t.anisotropy = 4;
   });
-  map.colorSpace = THREE.SRGBColorSpace;
-  return { map, bumpMap };
+
+  // Crisp Engraved Roman Numerals
+  const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  ctx.fillStyle = '#fae19c';
+  ctx.font = 'bold 26px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * 140, cy + Math.sin(a) * 140);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillText(numerals[i], 0, 0);
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
+// Luxurious Brushed Antique Champagne Brass
 function createBrushedBrassTexture() {
   const c = makeCanvas(256, 256);
   const ctx = c.getContext('2d');
   const rng = createNoise(3104);
 
   const grad = ctx.createLinearGradient(0, 0, 256, 256);
-  grad.addColorStop(0, '#e3c06f');
-  grad.addColorStop(0.5, '#c89b44');
-  grad.addColorStop(1, '#e7c97c');
+  grad.addColorStop(0, '#e5c170');
+  grad.addColorStop(0.5, '#c2923c');
+  grad.addColorStop(1, '#ebd086');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
   for (let y = 0; y < 256; y += 2) {
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,244,200,0.08)' : 'rgba(90,62,18,0.09)';
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(255,244,205,0.09)' : 'rgba(72,48,14,0.11)';
     ctx.fillRect(0, y, 256, 1.5);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -332,236 +234,264 @@ function createBrushedBrassTexture() {
   return tex;
 }
 
-function createStatueMarbleTexture() {
-  const c = makeCanvas(256, 256);
+// Creamy Veined Louvre Carrara Marble (for columns, balustrades & sculpture alcoves)
+function createCarraraMarbleTexture() {
+  const c = makeCanvas(512, 512);
   const ctx = c.getContext('2d');
-  const rng = createNoise(6002);
-  ctx.fillStyle = '#f2ece0';
-  ctx.fillRect(0, 0, 256, 256);
-  drawMarbleVeins(ctx, 256, 256, '#b7afa2', 14, rng, 0.34);
-  drawMarbleVeins(ctx, 256, 256, '#d8c9a8', 8, rng, 0.22);
+  const rng = createNoise(6019);
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#ece3d2');
+  g.addColorStop(0.5, '#dfd4be');
+  g.addColorStop(1, '#d3c5ac');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  drawOrganicVeins(ctx, 512, 512, '#9e9280', 22, rng, 0.28, 2.2);
+  drawOrganicVeins(ctx, 512, 512, '#c8a862', 10, rng, 0.18, 1.4);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
-function createMuseumPaintings() {
-  const paintings = [];
+// Deep Parisian Damask & Mahogany Rotunda Wall
+function createRotundaWallTexture() {
+  const w = 512;
+  const h = 512;
+  const c = makeCanvas(w, h);
+  const ctx = c.getContext('2d');
+  const rng = createNoise(4109);
 
-  // 1. Moonlit Paris & Golden Spire (Warm Impressionist Night)
+  // Rich moody midnight Prussian-emerald damask (luxurious museum gallery backdrop)
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#101824');
+  g.addColorStop(0.58, '#172230');
+  g.addColorStop(0.65, '#2b1b14');
+  g.addColorStop(1, '#190f0b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Delicate Art-Deco golden fan damask
+  ctx.strokeStyle = 'rgba(218, 178, 96, 0.14)';
+  ctx.lineWidth = 1.4;
+  for (let x = 0; x < w; x += 64) {
+    for (let y = 24; y < h * 0.6; y += 64) {
+      for (let r = 8; r <= 26; r += 9) {
+        ctx.beginPath();
+        ctx.arc(x + 32, y, r, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Gilded chair rail molding
+  const railY = Math.floor(h * 0.62);
+  const rg = ctx.createLinearGradient(0, railY - 6, 0, railY + 12);
+  rg.addColorStop(0, '#8a6428');
+  rg.addColorStop(0.45, '#e8c474');
+  rg.addColorStop(1, '#583d14');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, railY - 6, w, 18);
+
+  // Walnut wainscot panels with subtle grain
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(98,64,38,0.12)' : 'rgba(10,4,2,0.22)';
+    ctx.fillRect(rng() * w, railY + 12 + rng() * (h - railY - 12), 34 + rng() * 56, 1.5);
+  }
+  for (let p = 0; p < 2; p++) {
+    ctx.strokeStyle = 'rgba(208, 168, 88, 0.34)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24 + p * 256, railY + 28, 208, h - railY - 52);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Classical Chiaroscuro Oil Masterpieces (Layered Painterly Brushstrokes — ZERO Cartoon Stickers!)
+function createGalleryPaintings() {
+  const list = [];
+  const rng = createNoise(9941);
+
+  const addBrushStrokes = (ctx, x0, y0, w, h, colors, count, sizeW = 18, sizeH = 6) => {
+    for (let i = 0; i < count; i++) {
+      ctx.save();
+      ctx.translate(x0 + rng() * w, y0 + rng() * h);
+      ctx.rotate((rng() - 0.5) * 0.9);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.globalAlpha = 0.28 + rng() * 0.45;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, sizeW * (0.5 + rng() * 0.8), sizeH * (0.5 + rng() * 0.8), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+
+  const finishCanvas = (c, ctx) => {
+    // Rich museum varnish & gold inner mat edge
+    const v = ctx.createRadialGradient(128, 155, 45, 128, 160, 195);
+    v.addColorStop(0, 'rgba(255,235,190,0.06)');
+    v.addColorStop(0.68, 'rgba(10,6,4,0.18)');
+    v.addColorStop(1, 'rgba(6,4,3,0.68)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.strokeStyle = 'rgba(218,176,92,0.45)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 312);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  // 1. Nocturne on the Seine (Impressionist Moonlit Bridge & Golden Reflections)
   {
     const c = makeCanvas(256, 320);
     const ctx = c.getContext('2d');
-    const sky = ctx.createLinearGradient(0, 0, 0, 220);
-    sky.addColorStop(0, '#101a30');
-    sky.addColorStop(0.65, '#25395a');
-    sky.addColorStop(1, '#7c5c42');
+    const sky = ctx.createLinearGradient(0, 0, 0, 215);
+    sky.addColorStop(0, '#0c162b');
+    sky.addColorStop(0.62, '#1d3252');
+    sky.addColorStop(1, '#6f4e37');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 256, 320);
-
-    // Warm painterly moon + halo
-    const moon = ctx.createRadialGradient(184, 72, 6, 184, 72, 54);
-    moon.addColorStop(0, '#fff4cf');
-    moon.addColorStop(0.35, 'rgba(248,214,132,0.55)');
-    moon.addColorStop(1, 'rgba(248,214,132,0)');
+    addBrushStrokes(ctx, 0, 0, 256, 195, ['#253d64', '#39557d', '#8c694a', '#15223c'], 65, 24, 5);
+    const moon = ctx.createRadialGradient(178, 76, 4, 178, 76, 56);
+    moon.addColorStop(0, '#fff7dc');
+    moon.addColorStop(0.32, 'rgba(246,206,120,0.52)');
+    moon.addColorStop(1, 'rgba(246,206,120,0)');
     ctx.fillStyle = moon;
-    ctx.fillRect(110, 10, 140, 130);
-
-    // Eiffel-inspired golden iron tower silhouette
-    ctx.fillStyle = '#1b1d28';
-    ctx.beginPath();
-    ctx.moveTo(128, 56);
-    ctx.lineTo(138, 150);
-    ctx.lineTo(164, 232);
-    ctx.lineTo(142, 232);
-    ctx.quadraticCurveTo(128, 198, 114, 232);
-    ctx.lineTo(92, 232);
-    ctx.lineTo(118, 150);
-    ctx.closePath();
-    ctx.fill();
-
-    // Warm river reflections
-    ctx.fillStyle = '#162135';
-    ctx.fillRect(0, 230, 256, 90);
-    for (let i = 0; i < 24; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(244,198,108,0.45)' : 'rgba(210,124,68,0.3)';
-      ctx.fillRect(36 + (i * 19) % 175, 240 + (i * 13) % 68, 22 + (i % 4) * 9, 3);
+    ctx.fillRect(105, 12, 145, 130);
+    // Stone bridge arches & cypress silhouettes
+    ctx.fillStyle = '#121520';
+    ctx.fillRect(0, 188, 256, 26);
+    for (let x = 32; x <= 224; x += 64) {
+      ctx.fillStyle = '#253957';
+      ctx.beginPath(); ctx.arc(x, 214, 24, Math.PI, 0); ctx.fill();
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    paintings.push(tex);
+    ctx.fillStyle = '#111b30';
+    ctx.fillRect(0, 214, 256, 106);
+    addBrushStrokes(ctx, 18, 218, 220, 90, ['#f2cb76', '#c98842', '#3a5780', '#1c2b48'], 70, 20, 3.2);
+    list.push(finishCanvas(c, ctx));
   }
 
-  // 2. Royal Aristocrat Cat Duke Portrait (Hilarious Museum Detail!)
+  // 2. Dutch Baroque Chiaroscuro Rose & Peony Still Life
   {
     const c = makeCanvas(256, 320);
     const ctx = c.getContext('2d');
-    const bg = ctx.createRadialGradient(128, 130, 18, 128, 160, 180);
-    bg.addColorStop(0, '#4f2220');
-    bg.addColorStop(1, '#1a0c0e');
+    const bg = ctx.createRadialGradient(128, 130, 16, 128, 160, 185);
+    bg.addColorStop(0, '#3a271c');
+    bg.addColorStop(1, '#0d0908');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 256, 320);
-
-    // Velvet royal cloak
-    ctx.fillStyle = '#7e1222';
+    // Dark emerald botanical foliage
+    addBrushStrokes(ctx, 48, 56, 160, 140, ['#1b3322', '#26452d', '#142419'], 55, 16, 8);
+    // Rich layered oil crimson & ochre blossoms
+    const blooms = [
+      [126, 98, 24, '#c42b38', '#f28c7d'],
+      [88, 124, 22, '#d89b3c', '#fae09a'],
+      [164, 128, 21, '#a61c2e', '#e56868'],
+      [112, 148, 20, '#e8cfa2', '#fff7e4'],
+      [148, 152, 18, '#c9802c', '#f5cb78'],
+    ];
+    blooms.forEach(([bx, by, br, base, hi]) => {
+      for (let p = 0; p < 10; p++) {
+        const a = (p / 10) * Math.PI * 2;
+        ctx.fillStyle = p % 2 === 0 ? base : hi;
+        ctx.globalAlpha = 0.78;
+        ctx.beginPath();
+        ctx.ellipse(bx + Math.cos(a) * br * 0.42, by + Math.sin(a) * br * 0.42, br * 0.45, br * 0.3, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.globalAlpha = 1;
+    // Gilded bronze Medici urn
+    const urn = ctx.createLinearGradient(86, 182, 170, 286);
+    urn.addColorStop(0, '#f0cc78'); urn.addColorStop(0.45, '#9e6f28'); urn.addColorStop(1, '#291a0a');
+    ctx.fillStyle = urn;
     ctx.beginPath();
-    ctx.ellipse(128, 290, 96, 84, 0, Math.PI, 0);
-    ctx.fill();
-    // Gold cravat
-    ctx.fillStyle = '#f1e5c8';
-    ctx.beginPath();
-    ctx.moveTo(106, 206);
-    ctx.lineTo(150, 206);
-    ctx.lineTo(136, 266);
-    ctx.lineTo(120, 266);
-    ctx.closePath();
-    ctx.fill();
-    // Regal tuxedo cat head & ears
-    ctx.fillStyle = '#e2be8a';
-    ctx.beginPath();
-    ctx.ellipse(128, 152, 48, 44, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(86, 126); ctx.lineTo(94, 80); ctx.lineTo(120, 114);
-    ctx.moveTo(170, 126); ctx.lineTo(162, 80); ctx.lineTo(136, 114);
-    ctx.fill();
-    // Monocle & fancy curled mustache
-    ctx.strokeStyle = '#f3cc6b';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(146, 146, 13, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#1b1714';
-    ctx.beginPath();
-    ctx.arc(110, 146, 5, 0, Math.PI * 2);
-    ctx.arc(146, 146, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#2a1d15';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(128, 168);
-    ctx.quadraticCurveTo(108, 178, 92, 166);
-    ctx.moveTo(128, 168);
-    ctx.quadraticCurveTo(148, 178, 164, 166);
-    ctx.stroke();
-    // Tiny golden crown
-    ctx.fillStyle = '#e7be5d';
-    ctx.beginPath();
-    ctx.moveTo(106, 108); ctx.lineTo(112, 86); ctx.lineTo(128, 98);
-    ctx.lineTo(144, 86); ctx.lineTo(150, 108); ctx.closePath();
-    ctx.fill();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    paintings.push(tex);
+    ctx.moveTo(92, 178); ctx.lineTo(164, 178);
+    ctx.quadraticCurveTo(176, 232, 146, 262); ctx.lineTo(158, 288); ctx.lineTo(98, 288); ctx.lineTo(110, 262);
+    ctx.quadraticCurveTo(80, 232, 92, 178); ctx.fill();
+    list.push(finishCanvas(c, ctx));
   }
 
-  // 3. Golden Art-Deco Sunburst & Amphora Still Life
+  // 3. Palais Garnier Grand Opera Arches (Warm Gold & Velvet Chiaroscuro)
   {
     const c = makeCanvas(256, 320);
     const ctx = c.getContext('2d');
     const bg = ctx.createLinearGradient(0, 0, 0, 320);
-    bg.addColorStop(0, '#2a221c');
-    bg.addColorStop(1, '#120f0d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 256, 320);
-
-    // Sunburst rays
-    ctx.save();
-    ctx.translate(128, 138);
-    for (let i = 0; i < 16; i++) {
-      ctx.rotate(Math.PI / 8);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(232,188,96,0.22)' : 'rgba(180,120,46,0.1)';
+    bg.addColorStop(0, '#2e1612'); bg.addColorStop(0.55, '#1a0e12'); bg.addColorStop(1, '#0c080c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 320);
+    // Concentric warm gilded opera arches receding in depth
+    for (let i = 0; i < 4; i++) {
+      const r = 104 - i * 22;
+      ctx.strokeStyle = i % 2 === 0 ? '#dfb65c' : '#8c6428';
+      ctx.lineWidth = 8 - i;
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-10, -140);
-      ctx.lineTo(10, -140);
-      ctx.closePath();
-      ctx.fill();
+      ctx.arc(128, 168, r, Math.PI, 0);
+      ctx.stroke();
     }
-    ctx.restore();
-
-    // Sculpted crimson flowers & golden vase
-    const bloomColors = ['#d89a38', '#e6c25e', '#c03737', '#f0d88b'];
-    for (let i = 0; i < 7; i++) {
-      const a = -0.95 + i * 0.32;
-      const fx = 128 + Math.sin(a) * 58;
-      const fy = 126 - Math.cos(a) * 44 + (i % 2) * 14;
-      ctx.fillStyle = bloomColors[i % bloomColors.length];
-      ctx.beginPath();
-      ctx.arc(fx, fy, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#4a2612';
-      ctx.beginPath();
-      ctx.arc(fx, fy, 7, 0, Math.PI * 2);
-      ctx.fill();
+    // Glowing chandelier center + red velvet theater curtains
+    const ch = ctx.createRadialGradient(128, 128, 4, 128, 128, 56);
+    ch.addColorStop(0, '#fff7dc'); ch.addColorStop(0.4, 'rgba(244,196,98,0.5)'); ch.addColorStop(1, 'rgba(244,196,98,0)');
+    ctx.fillStyle = ch; ctx.fillRect(60, 60, 136, 136);
+    ctx.fillStyle = '#5c0c1b';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(74, 0); ctx.quadraticCurveTo(44, 150, 18, 320); ctx.lineTo(0, 320); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(182, 0); ctx.quadraticCurveTo(212, 150, 238, 320); ctx.lineTo(256, 320); ctx.fill();
+    // Grand marble stairs at bottom
+    for (let s = 0; s < 5; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#d8c8a8' : '#7b1424';
+      ctx.fillRect(36 + s * 10, 238 + s * 16, 184 - s * 20, 14);
     }
-    const vaseGrad = ctx.createLinearGradient(86, 170, 170, 280);
-    vaseGrad.addColorStop(0, '#f3d282');
-    vaseGrad.addColorStop(0.5, '#b68330');
-    vaseGrad.addColorStop(1, '#583b14');
-    ctx.fillStyle = vaseGrad;
-    ctx.beginPath();
-    ctx.ellipse(128, 224, 44, 56, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(102, 166, 52, 22);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    paintings.push(tex);
+    list.push(finishCanvas(c, ctx));
   }
 
-  // 4. Crimson Velvet Jazz Saxophone Silhouette (1920s Paris Poster)
+  // 4. Art-Deco Midnight Jazz Gold-Leaf Portrait (1920s Tamara de Lempicka / Erté Tribute)
   {
     const c = makeCanvas(256, 320);
     const ctx = c.getContext('2d');
     const bg = ctx.createLinearGradient(0, 0, 256, 320);
-    bg.addColorStop(0, '#5c1122');
-    bg.addColorStop(0.55, '#2b0d17');
-    bg.addColorStop(1, '#120c14');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 256, 320);
-
-    // Art-Deco gold arcs
-    ctx.strokeStyle = 'rgba(235, 198, 110, 0.52)';
-    ctx.lineWidth = 3;
-    for (let r = 46; r <= 122; r += 26) {
-      ctx.beginPath();
-      ctx.arc(128, 162, r, 0, Math.PI * 2);
-      ctx.stroke();
+    bg.addColorStop(0, '#141e33'); bg.addColorStop(0.5, '#2b1620'); bg.addColorStop(1, '#100c14');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 320);
+    // Art-Deco gold-leaf diagonal sunburst rays
+    ctx.save(); ctx.translate(128, 132);
+    for (let i = 0; i < 18; i++) {
+      ctx.rotate(Math.PI / 9);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(232,190,98,0.18)' : 'rgba(180,124,42,0.06)';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10, -170); ctx.lineTo(10, -170); ctx.closePath(); ctx.fill();
     }
-    // Golden sax silhouette
-    ctx.strokeStyle = '#f2cb6c';
-    ctx.lineWidth = 16;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(94, 78);
-    ctx.quadraticCurveTo(126, 94, 124, 188);
-    ctx.quadraticCurveTo(124, 242, 162, 232);
-    ctx.quadraticCurveTo(186, 222, 180, 176);
-    ctx.stroke();
-    ctx.fillStyle = '#fae09b';
-    ctx.beginPath();
-    ctx.ellipse(180, 166, 22, 11, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    paintings.push(tex);
+    ctx.restore();
+    // Dramatic silhouetted top-hat phantom & gleaming golden saxophone
+    ctx.fillStyle = '#0e111a';
+    ctx.beginPath(); ctx.ellipse(116, 265, 72, 92, 0, Math.PI, 0); ctx.fill();
+    ctx.fillRect(92, 82, 48, 52);
+    ctx.fillRect(74, 130, 84, 9);
+    ctx.fillStyle = '#a8142a';
+    ctx.fillRect(92, 121, 48, 9);
+    ctx.strokeStyle = '#f4cf74'; ctx.lineWidth = 11; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(136, 162); ctx.quadraticCurveTo(164, 178, 160, 232);
+    ctx.quadraticCurveTo(158, 264, 188, 256); ctx.stroke();
+    ctx.fillStyle = '#fbe3a0';
+    ctx.beginPath(); ctx.ellipse(190, 248, 16, 9, -0.25, 0, Math.PI * 2); ctx.fill();
+    list.push(finishCanvas(c, ctx));
   }
 
-  return paintings;
+  return list;
 }
 
+// Soft Champagne Dust Mote & Glint Sprite
 function createSparkTexture() {
   const c = makeCanvas(64, 64);
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
-  g.addColorStop(0, 'rgba(255,252,235,1)');
-  g.addColorStop(0.35, 'rgba(255,220,136,0.85)');
-  g.addColorStop(1, 'rgba(255,190,80,0)');
+  const g = ctx.createRadialGradient(32, 32, 0.5, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,252,238,1)');
+  g.addColorStop(0.28, 'rgba(255,222,140,0.85)');
+  g.addColorStop(0.65, 'rgba(255,190,82,0.22)');
+  g.addColorStop(1, 'rgba(255,180,60,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
@@ -569,60 +499,83 @@ function createSparkTexture() {
   return tex;
 }
 
-function createMuseumEnvMap(renderer) {
+// Star-Cross Diamond Glint Sprite (for Imperial Crown & Chandeliers!)
+function createStarGlintTexture() {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 52);
+  g.addColorStop(0, 'rgba(255,253,242,1)');
+  g.addColorStop(0.2, 'rgba(255,226,154,0.72)');
+  g.addColorStop(1, 'rgba(255,200,90,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.save();
+  ctx.translate(64, 64);
+  for (let i = 0; i < 2; i++) {
+    ctx.rotate(Math.PI / 2);
+    const rg = ctx.createLinearGradient(-60, 0, 60, 0);
+    rg.addColorStop(0, 'rgba(255,235,175,0)');
+    rg.addColorStop(0.5, 'rgba(255,250,230,0.95)');
+    rg.addColorStop(1, 'rgba(255,235,175,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(-60, -2.2, 120, 4.4);
+  }
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Rich Parisian Rotunda PMREM Reflection Environment (warm chandeliers + cool moonlight skylight!)
+function createRotundaEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#0c111d');
+  const s = new THREE.Scene();
+  s.background = new THREE.Color('#090d18');
 
-  // Warm chandelier ceiling glow
-  const ceilGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(18, 18),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffdca0').multiplyScalar(2.4), side: THREE.DoubleSide })
+  // Cool silver-blue Parisian skylight zenith dome
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(12, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#5a75a8').multiplyScalar(1.3), side: THREE.BackSide })
   );
-  ceilGlow.position.set(0, 7, 0);
-  ceilGlow.rotation.x = Math.PI / 2;
-  envScene.add(ceilGlow);
+  s.add(dome);
 
-  // Side warm wall sconces
-  const sconceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffbe66').multiplyScalar(1.8), side: THREE.DoubleSide });
-  [-7, 7].forEach((x) => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), sconceMat);
-    p.position.set(x, 2.2, 0);
-    p.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-    envScene.add(p);
-  });
+  // Warm chandelier ring around mid-upper rotunda
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const lamp = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 1.8),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffce7c').multiplyScalar(2.6), side: THREE.DoubleSide })
+    );
+    lamp.position.set(Math.cos(a) * 8.5, 2.8, Math.sin(a) * 8.5);
+    lamp.lookAt(0, 1.5, 0);
+    s.add(lamp);
+  }
 
-  // Subtle royal crimson carpet bounce & deep gallery depth
-  const floorBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 16),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#4a141c'), side: THREE.DoubleSide })
+  // Deep burgundy-gold floor bounce
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(10, 20),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#3b161b'), side: THREE.DoubleSide })
   );
-  floorBounce.position.set(0, -5, 0);
-  floorBounce.rotation.x = -Math.PI / 2;
-  envScene.add(floorBounce);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -4.5;
+  s.add(floor);
 
-  // Moonlit Parisian arched window highlight in back
-  const moonWin = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 8),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#8ea8d4').multiplyScalar(1.4), side: THREE.DoubleSide })
-  );
-  moonWin.position.set(0, 2.8, -8);
-  envScene.add(moonWin);
-
-  const rt = pmrem.fromScene(envScene, 0.04);
+  const rt = pmrem.fromScene(s, 0.04);
   pmrem.dispose();
   return rt.texture;
 }
 
 export function createHeistTextures(renderer) {
   return {
-    marble: createCheckeredMarbleTextures(),
-    velvet: createVelvetCarpetTextures(),
-    wall: createGalleryWallTextures(),
+    rotundaFloor: createRotundaFloorTextures(),
+    clockDial: createClockworkDialTexture(),
     brass: createBrushedBrassTexture(),
-    statueMarble: createStatueMarbleTexture(),
-    paintings: createMuseumPaintings(),
+    carrara: createCarraraMarbleTexture(),
+    wall: createRotundaWallTexture(),
+    paintings: createGalleryPaintings(),
     spark: createSparkTexture(),
-    envMap: createMuseumEnvMap(renderer),
+    starGlint: createStarGlintTexture(),
+    envMap: createRotundaEnvMap(renderer),
   };
 }
