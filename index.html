@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c111e" />
+  <title>BEAT HEIST — 3D Jazz Museum Caper</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="state-ready">
+  <canvas id="game-canvas" aria-label="Beat Heist 3D Canvas"></canvas>
+
+  <div id="ui-layer">
+    <!-- Top Bar -->
+    <header id="top-bar">
+      <div id="hud-left">
+        <div class="score-block">
+          <span class="score-label">BOUNTY</span>
+          <span id="hud-score">0</span>
+        </div>
+        <div id="hud-streak" class="streak-pill hidden">
+          <span id="streak-count">0</span>
+          <span class="streak-tag">CHAIN</span>
+          <span id="streak-mult" class="mult-badge">x1</span>
+        </div>
+      </div>
+
+      <div id="hud-progress-wrap">
+        <div id="hud-phase-tag">INFILTRATION</div>
+        <div class="progress-rail">
+          <div id="hud-progress-fill"></div>
+          <div class="crown-marker" title="Crown Vault">♛</div>
+        </div>
+      </div>
+
+      <button id="btn-sound" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Diegetic In-Play Action Cue Banner -->
+    <div id="cue-banner" class="hidden">
+      <div id="cue-icon">▲</div>
+      <div class="cue-texts">
+        <div id="cue-title">TAP · VAULT</div>
+        <div id="cue-sub">Leap the ruby beam</div>
+      </div>
+      <div id="freeze-meter-wrap" class="hidden">
+        <div id="freeze-meter-fill"></div>
+      </div>
+    </div>
+
+    <!-- Floating Rhythm Feedback Callout -->
+    <div id="judge-pop" class="hidden">MAGNIFIQUE!</div>
+
+    <!-- Minimal Open-and-Play Art-Deco Title Overlay (No multi-page tutorial!) -->
+    <section id="ready-overlay">
+      <div class="deco-header">
+        <div class="deco-eyebrow">PARIS · 1928 · GRAND GALLERY</div>
+        <h1 class="deco-title">BEAT HEIST</h1>
+        <p class="deco-tagline">Vault lasers · Slide curtains · Freeze as a statue</p>
+      </div>
+
+      <div class="ready-bottom">
+        <div id="track-pills" role="tablist" aria-label="Select Museum Heist">
+          <button type="button" class="track-pill active" data-track="0">
+            <span class="tp-name">LOUVRE</span>
+            <span class="tp-bpm">108 BPM</span>
+          </button>
+          <button type="button" class="track-pill" data-track="1">
+            <span class="tp-name">CASINO</span>
+            <span class="tp-bpm">118 BPM</span>
+          </button>
+          <button type="button" class="track-pill" data-track="2">
+            <span class="tp-name">VAULT</span>
+            <span class="tp-bpm">128 BPM</span>
+          </button>
+        </div>
+
+        <button id="btn-start" type="button" class="cta-gold">
+          <span class="cta-diamond">◆</span>
+          <span>TAP ANYWHERE TO HEIST</span>
+          <span class="cta-diamond">◆</span>
+        </button>
+
+        <div class="mini-legend">
+          <span><b>TAP</b> Vault</span>
+          <span class="dot">·</span>
+          <span><b>SWIPE</b> Slide</span>
+          <span class="dot">·</span>
+          <span><b>HOLD</b> Statue</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shareable Art-Deco Ending Dossier Card (anchored low to frame 3D diorama above!) -->
+    <section id="reveal-overlay" class="hidden">
+      <div class="result-card">
+        <div class="result-top">
+          <div id="res-rank-badge" class="rank-seal">S</div>
+          <div class="result-headlines">
+            <div id="res-verdict" class="res-verdict">PHANTOM LEGEND</div>
+            <div id="res-quip" class="res-quip">Left nothing behind but a crimson rose.</div>
+          </div>
+        </div>
+
+        <div class="result-stats">
+          <div class="stat-cell">
+            <span class="stat-k">BOUNTY</span>
+            <span id="res-score" class="stat-v">0</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">STYLE</span>
+            <span id="res-acc" class="stat-v">100%</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">MAX CHAIN</span>
+            <span id="res-combo" class="stat-v">0</span>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-replay" type="button" class="cta-gold">HEIST AGAIN</button>
+          <button id="btn-next-track" type="button" class="cta-outline">NEXT GALLERY</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
