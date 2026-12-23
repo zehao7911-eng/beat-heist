@@ -7,8 +7,8 @@ import { MuseumScene } from './museum.js';
 const IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 500;
 const MAX_DPR = IS_MOBILE ? 1.35 : 1.75;
 
-const PERFECT_WINDOW = 0.21;
-const GOOD_WINDOW = 0.46;
+const PERFECT_WINDOW = 0.22;
+const GOOD_WINDOW = 0.48;
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({
@@ -22,12 +22,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.15, 75);
-camera.position.set(0.55, 2.75, 4.95);
-camera.lookAt(0, 1.35, -3.5);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.12, 95);
 
 const textures = createHeistTextures(renderer);
-const museum = new MuseumScene(textures);
+const museum = new MuseumScene(textures, camera);
 const audio = new HeistAudio();
 const postfx = new HeistPostFX(renderer, window.innerWidth, window.innerHeight);
 
@@ -44,7 +42,7 @@ function handleResize() {
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w / h < 0.72 ? 48 : 42;
+  camera.fov = w / h < 0.72 ? 54 : 46;
   camera.updateProjectionMatrix();
   postfx.resize(Math.max(2, Math.floor(w * dpr)), Math.max(2, Math.floor(h * dpr)));
 }
@@ -66,9 +64,12 @@ const cueBanner = document.getElementById('cue-banner');
 const cueIcon = document.getElementById('cue-icon');
 const cueTitle = document.getElementById('cue-title');
 const cueSub = document.getElementById('cue-sub');
-const freezeMeterWrap = document.getElementById('freeze-meter-wrap');
-const freezeMeterFill = document.getElementById('freeze-meter-fill');
+const beatGaugeFill = document.getElementById('beat-gauge-fill');
 const judgePop = document.getElementById('judge-pop');
+
+const actToast = document.getElementById('act-toast');
+const actToastNum = document.getElementById('act-toast-num');
+const actToastName = document.getElementById('act-toast-name');
 
 const trackPills = Array.from(document.querySelectorAll('.track-pill'));
 const btnStart = document.getElementById('btn-start');
@@ -82,11 +83,12 @@ const resCombo = document.getElementById('res-combo');
 const btnReplay = document.getElementById('btn-replay');
 const btnNextTrack = document.getElementById('btn-next-track');
 
-// ---- GAME STATE ----
+// ---- STATE ----
 let mode = 'ready'; // 'ready' | 'playing' | 'reveal'
 let trackIndex = 0;
 let currentTrack = HEIST_TRACKS[0];
 let currentBeat = 0;
+let currentAct = 1;
 let score = 0;
 let combo = 0;
 let maxCombo = 0;
@@ -101,8 +103,8 @@ let alarmLevel = 0;
 let temporaryAlarm = 0;
 let freezeTint = 0;
 let judgeTimer = 0;
+let actToastTimer = 0;
 
-// Hold / Spotlight freeze tracking
 let activeFreezeObs = null;
 let pointerDown = false;
 let pointerStartX = 0;
@@ -110,24 +112,22 @@ let pointerStartY = 0;
 let pointerConsumed = false;
 let keyHoldActive = false;
 
-// Build initial live museum preview
 museum.buildTrackObstacles(currentTrack);
 
 function setBodyMode(newMode) {
   mode = newMode;
   document.body.classList.remove('state-ready', 'state-playing', 'state-reveal');
   document.body.classList.add(`state-${newMode}`);
-  if (newMode !== 'reveal') {
-    revealOverlay.classList.add('hidden');
-  }
+  if (newMode !== 'reveal') revealOverlay.classList.add('hidden');
   if (newMode !== 'playing') {
     cueBanner.classList.add('hidden');
+    actToast.classList.add('hidden');
   }
 }
 
 function showJudge(text, cls = '') {
   judgePop.textContent = text;
-  judgePop.className = cls ? cls : '';
+  judgePop.className = cls || '';
   judgePop.classList.remove('hidden');
   judgePop.style.opacity = '1';
   judgePop.style.transform = 'translate(-50%, -50%) scale(1.16)';
@@ -135,6 +135,14 @@ function showJudge(text, cls = '') {
   requestAnimationFrame(() => {
     judgePop.style.transform = 'translate(-50%, -58%) scale(1.0)';
   });
+}
+
+function showActToast(numText, nameText) {
+  actToastNum.textContent = numText;
+  actToastName.textContent = nameText;
+  actToast.classList.remove('hidden');
+  actToast.style.opacity = '1';
+  actToastTimer = 1.45;
 }
 
 function updateHud() {
@@ -159,7 +167,7 @@ function addScore(basePoints, isPerfect) {
   updateHud();
 }
 
-function registerMiss(busted = false, reasonText = 'TRIPPED!') {
+function registerMiss(busted = false, reasonText = 'TRIPPED LASER!') {
   combo = 0;
   misses++;
   if (busted) bustedCount++;
@@ -194,15 +202,16 @@ function startHeist() {
   temporaryAlarm = 0;
   freezeTint = 0;
   currentBeat = 0;
+  currentAct = 1;
 
   museum.buildTrackObstacles(currentTrack);
   audio.startTrack(trackIndex);
   setBodyMode('playing');
-  hudPhaseTag.textContent = 'INFILTRATION';
+  hudPhaseTag.textContent = 'ACT I · SKYLIGHT RAPPEL';
   hudPhaseTag.classList.remove('alarm');
   hudProgressFill.style.width = '0%';
   updateHud();
-  showJudge('SHOWTIME!', '');
+  showActToast('ACT I', 'SKYLIGHT RAPPEL');
 }
 
 function finishHeist() {
@@ -215,22 +224,22 @@ function finishHeist() {
     finalRank = 'S';
     isCaughtEnding = false;
     resVerdict.textContent = 'PHANTOM LEGEND';
-    resQuip.textContent = 'Vanished into the Paris moonlight. Only a crimson rose remains.';
+    resQuip.textContent = 'Left nothing on the velvet but a crimson rose.';
   } else if (acc >= 72) {
     finalRank = 'A';
     isCaughtEnding = false;
     resVerdict.textContent = 'MASTER THIEF';
-    resQuip.textContent = 'Not a single guard blinked. The Crown is yours.';
-  } else if (acc >= 52) {
+    resQuip.textContent = 'Cracked the clockwork dome under Paris moonlight.';
+  } else if (acc >= 50) {
     finalRank = 'B';
     isCaughtEnding = false;
     resVerdict.textContent = 'CLOSE CALL';
-    resQuip.textContent = 'Escaped with the Crown — though your top hat took a laser!';
+    resQuip.textContent = 'Escaped with the Crown — sirens ringing behind you!';
   } else {
     finalRank = 'C';
     isCaughtEnding = true;
     resVerdict.textContent = 'NEW EXHIBIT!';
-    resQuip.textContent = 'Caught in the golden cage — still holding the statue pose!';
+    resQuip.textContent = 'Locked inside the golden cage facing the Crown!';
   }
 
   resRankBadge.textContent = finalRank;
@@ -239,13 +248,12 @@ function finishHeist() {
   resAcc.textContent = `${acc}%`;
   resCombo.textContent = String(maxCombo);
 
-  museum.enterEnding(isCaughtEnding, finalRank);
+  museum.enterEnding(isCaughtEnding);
   audio.playEndingFanfare(isCaughtEnding);
   setBodyMode('reveal');
   revealOverlay.classList.remove('hidden');
 }
 
-// Find nearest unresolved obstacle within timing window
 function findCandidate(types) {
   let best = null;
   let bestAbs = Infinity;
@@ -256,7 +264,8 @@ function findCandidate(types) {
     if (types && !types.includes(ev.type)) continue;
     const diff = ev.beat - currentBeat;
     const absDiff = Math.abs(diff);
-    if (diff >= -GOOD_WINDOW && diff <= GOOD_WINDOW + 0.12 && absDiff < bestAbs) {
+    const earlyWin = ev.type === 'freeze' ? 0.78 : GOOD_WINDOW + 0.14;
+    if (diff >= -GOOD_WINDOW && diff <= earlyWin && absDiff < bestAbs) {
       bestAbs = absDiff;
       best = { obs, ev, diff, absDiff };
     }
@@ -264,12 +273,11 @@ function findCandidate(types) {
   return best;
 }
 
-function handleVaultAction() {
+function handleTapAction() {
   if (mode !== 'playing') return;
-  const cand = findCandidate(['vault', 'snatch']);
+  const cand = findCandidate(['vault', 'crack', 'snatch']);
   if (!cand) {
-    // Alive playful jump flourish if tapped between beats
-    if (museum.actionState === 'sneak') {
+    if (museum.actionState === 'idle') {
       museum.triggerVault(false);
       audio.playVault(false);
     }
@@ -277,9 +285,18 @@ function handleVaultAction() {
   }
 
   const perfect = cand.absDiff <= PERFECT_WINDOW;
-  if (cand.ev.type === 'snatch') {
+  if (cand.ev.type === 'crack') {
     museum.markObstacleResolved(cand.obs, perfect ? 'perfect' : 'good');
-    museum.triggerCrownSnatch(cand.obs);
+    museum.triggerVaultCrack(cand.ev.tumbler || 0);
+    audio.playVaultCrack(cand.ev.tumbler || 0, perfect);
+    addScore(perfect ? 400 : 220, perfect);
+    showJudge(perfect ? 'LOCK CRACKED!' : 'CLICK!', perfect ? '' : 'pop-good');
+    return;
+  }
+
+  if (cand.ev.type === 'snatch') {
+    museum.markObstacleResolved(cand.obs, 'perfect');
+    museum.triggerCrownSnatch();
     audio.playCrownSnatch();
     addScore(1000, true);
     showJudge('CROWN SNATCHED!', 'pop-crown');
@@ -293,12 +310,12 @@ function handleVaultAction() {
   showJudge(perfect ? 'MAGNIFIQUE!' : 'SLICK!', perfect ? '' : 'pop-good');
 }
 
-function handleSlideAction() {
+function handleSwipeAction(dir = 1) {
   if (mode !== 'playing') return;
   const cand = findCandidate(['slide', 'snatch']);
   if (!cand) {
-    if (museum.actionState === 'sneak') {
-      museum.triggerSlide(false);
+    if (museum.actionState === 'idle') {
+      museum.triggerSlide(false, dir);
       audio.playSlide(false);
     }
     return;
@@ -306,8 +323,8 @@ function handleSlideAction() {
 
   const perfect = cand.absDiff <= PERFECT_WINDOW;
   if (cand.ev.type === 'snatch') {
-    museum.markObstacleResolved(cand.obs, perfect ? 'perfect' : 'good');
-    museum.triggerCrownSnatch(cand.obs);
+    museum.markObstacleResolved(cand.obs, 'perfect');
+    museum.triggerCrownSnatch();
     audio.playCrownSnatch();
     addScore(1000, true);
     showJudge('CROWN SNATCHED!', 'pop-crown');
@@ -315,22 +332,21 @@ function handleSlideAction() {
   }
 
   museum.markObstacleResolved(cand.obs, perfect ? 'perfect' : 'good');
-  museum.triggerSlide(perfect);
+  museum.triggerSlide(perfect, dir);
   audio.playSlide(perfect);
   addScore(perfect ? 300 : 150, perfect);
   showJudge(perfect ? 'SILKY SMOOTH!' : 'CLOSE!', perfect ? '' : 'pop-good');
 }
 
-function engageStatueFreeze(cand) {
+function engageFreeze(cand) {
   activeFreezeObs = cand.obs;
-  activeFreezeObs.userData.holdStarted = true;
   activeFreezeObs.userData.startPerfect = cand.absDiff <= PERFECT_WINDOW + 0.08;
   museum.triggerStatue(true);
   audio.playStatueFreeze();
-  showJudge('STATUE MODE!', '');
+  showJudge(currentAct === 1 ? 'ROPE FREEZE!' : 'MASK DISGUISE!', '');
 }
 
-function releaseStatueFreeze(early = false) {
+function releaseFreeze(early = false) {
   if (!activeFreezeObs) return;
   const obs = activeFreezeObs;
   const ev = obs.userData.event;
@@ -338,20 +354,19 @@ function releaseStatueFreeze(early = false) {
   activeFreezeObs = null;
 
   if (early && currentBeat < endBeat - 0.52) {
-    // Moved while the spotlight was still shining right on you -> BUSTED IN GOLDEN CAGE!!
     museum.markObstacleResolved(obs, 'miss');
     registerMiss(true, 'BUSTED! DON\'T MOVE!');
   } else {
-    const perfect = Math.abs(currentBeat - endBeat) <= 0.42 || obs.userData.startPerfect;
+    const perfect = Math.abs(currentBeat - endBeat) <= 0.44 || obs.userData.startPerfect;
     museum.triggerStatue(false);
     museum.markObstacleResolved(obs, perfect ? 'perfect' : 'good');
     audio.playStatueRelease(perfect);
     addScore(perfect ? 450 : 250, perfect);
-    showJudge(perfect ? 'PURE MARBLE!' : 'FOOLED THEM!', perfect ? '' : 'pop-good');
+    showJudge(perfect ? 'UNSEEN PHANTOM!' : 'FOOLED THEM!', perfect ? '' : 'pop-good');
   }
 }
 
-// ---- POINTER & KEYBOARD INPUT (One-Thumb Mobile Perfection!) ----
+// ---- POINTER & KEYBOARD INPUT ----
 function onPointerDown(e) {
   if (e.target.closest('button')) return;
   if (mode === 'ready') {
@@ -365,20 +380,17 @@ function onPointerDown(e) {
   pointerStartX = e.clientX;
   pointerStartY = e.clientY;
 
-  // Smart immediate zero-latency dispatch based on imminent obstacle type!
   const freezeCand = findCandidate(['freeze']);
   if (freezeCand) {
-    engageStatueFreeze(freezeCand);
+    engageFreeze(freezeCand);
     pointerConsumed = true;
     return;
   }
 
-  const vaultCand = findCandidate(['vault']);
-  const slideCand = findCandidate(['slide', 'snatch']);
-
-  // If a Vault is imminent (and closer than any Slide), fire Vault instantaneously on touch-down!
-  if (vaultCand && (!slideCand || vaultCand.absDiff <= slideCand.absDiff)) {
-    handleVaultAction();
+  const tapCand = findCandidate(['vault', 'crack']);
+  const swipeCand = findCandidate(['slide', 'snatch']);
+  if (tapCand && (!swipeCand || tapCand.absDiff <= swipeCand.absDiff)) {
+    handleTapAction();
     pointerConsumed = true;
   }
 }
@@ -389,7 +401,7 @@ function onPointerMove(e) {
   const dy = e.clientY - pointerStartY;
   if (Math.hypot(dx, dy) >= 22) {
     pointerConsumed = true;
-    handleSlideAction();
+    handleSwipeAction(dx >= 0 ? 1 : -1);
   }
 }
 
@@ -399,10 +411,9 @@ function onPointerUp() {
     return;
   }
   if (activeFreezeObs && !keyHoldActive) {
-    releaseStatueFreeze(true);
+    releaseFreeze(true);
   } else if (pointerDown && !pointerConsumed) {
-    // Quick tap when no slide swipe occurred -> check snatch or playful vault
-    handleVaultAction();
+    handleTapAction();
   }
   pointerDown = false;
   pointerConsumed = false;
@@ -423,22 +434,22 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     e.preventDefault();
-    handleSlideAction();
+    handleSwipeAction(e.code === 'ArrowLeft' ? -1 : 1);
   } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF') {
     e.preventDefault();
     const fc = findCandidate(['freeze']);
     if (fc) {
       keyHoldActive = true;
-      engageStatueFreeze(fc);
+      engageFreeze(fc);
     }
   } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     const fc = findCandidate(['freeze']);
     if (fc) {
       keyHoldActive = true;
-      engageStatueFreeze(fc);
+      engageFreeze(fc);
     } else {
-      handleVaultAction();
+      handleTapAction();
     }
   }
 });
@@ -447,13 +458,12 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (keyHoldActive && activeFreezeObs) {
       keyHoldActive = false;
-      releaseStatueFreeze(true);
+      releaseFreeze(true);
     }
     keyHoldActive = false;
   }
 });
 
-// UI Buttons
 btnSound.addEventListener('click', (e) => {
   e.stopPropagation();
   audio.ensureContext();
@@ -485,56 +495,62 @@ btnNextTrack.addEventListener('click', (e) => {
   startHeist();
 });
 
-// ---- DIEGETIC CUE BANNER & OBSTACLE RESOLUTION ----
+// ---- 4-ACT GAMEPLAY & CUE GAUGE LOGIC ----
 function updateGameplayLogic(dt) {
   currentBeat = audio.getBeat();
   const comboHeat = Math.min(1, combo / 10);
-  const inEscape = currentBeat >= currentTrack.escapeBeat;
+
+  // Detect Act transitions cleanly for cinema cards!
+  let nextAct = 1;
+  if (currentBeat >= currentTrack.act4Beat) nextAct = 4;
+  else if (currentBeat >= currentTrack.act3Beat) nextAct = 3;
+  else if (currentBeat >= currentTrack.act2Beat) nextAct = 2;
+
+  if (nextAct !== currentAct) {
+    currentAct = nextAct;
+    if (currentAct === 2) {
+      hudPhaseTag.textContent = 'ACT II · GRAND ROTUNDA';
+      hudPhaseTag.classList.remove('alarm');
+      showActToast('ACT II', 'THE GRAND ROTUNDA');
+    } else if (currentAct === 3) {
+      hudPhaseTag.textContent = 'ACT III · CLOCKWORK VAULT';
+      hudPhaseTag.classList.remove('alarm');
+      showActToast('ACT III', 'CLOCKWORK VAULT');
+    } else if (currentAct === 4) {
+      hudPhaseTag.textContent = 'ACT IV · ALARM ESCAPE!';
+      hudPhaseTag.classList.add('alarm');
+      showActToast('ACT IV', 'ALARM ESCAPE!');
+    }
+  }
+
+  const inEscape = currentAct === 4;
   const targetAlarm = inEscape ? 0.65 : 0.0;
   temporaryAlarm = Math.max(0, temporaryAlarm - dt * 1.1);
   alarmLevel = Math.max(targetAlarm, temporaryAlarm);
 
   audio.update(alarmLevel, comboHeat);
 
-  // Update Progress Bar & Phase Tag
   const prog = Math.min(100, (currentBeat / currentTrack.totalBeats) * 100);
   hudProgressFill.style.width = `${prog.toFixed(1)}%`;
 
-  if (inEscape) {
-    hudPhaseTag.textContent = 'ALARM ESCAPE!';
-    hudPhaseTag.classList.add('alarm');
-  } else if (currentBeat >= currentTrack.rotundaBeat - 3.5) {
-    hudPhaseTag.textContent = 'CROWN VAULT';
-    hudPhaseTag.classList.remove('alarm');
-  } else {
-    hudPhaseTag.textContent = currentTrack.name;
-    hudPhaseTag.classList.remove('alarm');
-  }
-
-  // Handle Active Statue Freeze completion or auto-release
+  // Active Freeze Progress Gauge
   if (activeFreezeObs) {
     const ev = activeFreezeObs.userData.event;
     const dur = ev.dur || 2;
     const endBeat = ev.beat + dur;
     const frac = THREE.MathUtils.clamp((currentBeat - ev.beat) / dur, 0, 1);
-    freezeMeterWrap.classList.remove('hidden');
-    freezeMeterFill.style.width = `${(frac * 100).toFixed(0)}%`;
-
+    beatGaugeFill.style.width = `${(frac * 100).toFixed(0)}%`;
     if (currentBeat >= endBeat + 0.08) {
-      // Held cleanly all the way through the spotlight scan!
-      releaseStatueFreeze(false);
+      releaseFreeze(false);
     }
-  } else {
-    freezeMeterWrap.classList.add('hidden');
   }
 
-  // Resolve missed obstacles that passed behind the Beat-Line
+  // Resolve missed obstacles & find next imminent cue
   let nextCue = null;
   for (let i = 0; i < museum.obstacles.length; i++) {
     const obs = museum.obstacles[i];
     if (obs.userData.resolved) continue;
     const ev = obs.userData.event;
-
     if (obs === activeFreezeObs) {
       nextCue = ev;
       continue;
@@ -543,46 +559,63 @@ function updateGameplayLogic(dt) {
     const diff = ev.beat - currentBeat;
     if (diff < -GOOD_WINDOW) {
       if (ev.type === 'snatch') {
-        // Dramatic clumsy grab so the Escape Finale always erupts!
         museum.markObstacleResolved(obs, 'good');
-        museum.triggerCrownSnatch(obs);
+        museum.triggerCrownSnatch();
         audio.playCrownSnatch();
         showJudge('CLUMSY GRAB!', 'pop-good');
+      } else if (ev.type === 'crack') {
+        museum.markObstacleResolved(obs, 'miss');
+        museum.triggerVaultCrack(ev.tumbler || 0);
+        registerMiss(false, 'LOCK JAMMED!');
       } else if (ev.type === 'freeze') {
         museum.markObstacleResolved(obs, 'miss');
         registerMiss(true, 'SPOTTED! BUSTED!');
       } else {
         museum.markObstacleResolved(obs, 'miss');
-        registerMiss(false, ev.type === 'vault' ? 'TRIPPED LASER!' : 'SINGED HAT!');
+        registerMiss(false, 'TRIPPED LASER!');
       }
       continue;
     }
 
-    if (!nextCue && diff <= 2.4 && diff >= -GOOD_WINDOW) {
+    if (!nextCue && diff <= 2.35 && diff >= -GOOD_WINDOW) {
       nextCue = ev;
     }
   }
 
-  // Update Diegetic Action Cue Banner
+  // Update Diegetic Timing & Action Banner
   if (activeFreezeObs) {
     cueBanner.className = 'type-freeze';
     cueIcon.textContent = '◆';
-    cueTitle.textContent = 'HOLD · STAY FROZEN!';
-    cueSub.textContent = 'Wait for the spotlight to pass';
+    cueTitle.textContent = 'HOLD · STAY STILL!';
+    cueSub.textContent = 'Searchlight passing over you';
   } else if (nextCue) {
+    const diff = nextCue.beat - currentBeat;
+    const fillPct = THREE.MathUtils.clamp((1 - diff / 2.35) * 90, 4, 100);
+    beatGaugeFill.style.width = `${fillPct.toFixed(0)}%`;
+
     cueBanner.className = `type-${nextCue.type}`;
     if (nextCue.type === 'vault') {
       cueIcon.textContent = '▲';
       cueTitle.textContent = nextCue.label || 'TAP · VAULT';
-      cueSub.textContent = 'Low ruby laser ahead';
+      if (nextCue.label && nextCue.label.includes('BALCONY')) {
+        cueSub.textContent = 'Leap onto the moonlit balcony!';
+      } else if (nextCue.label && nextCue.label.includes('TOUCHDOWN')) {
+        cueSub.textContent = 'Land onto the marble floor!';
+      } else {
+        cueSub.textContent = currentAct === 1 ? 'Twist through laser web' : 'Vault low ruby beam';
+      }
     } else if (nextCue.type === 'slide') {
       cueIcon.textContent = '▼';
       cueTitle.textContent = nextCue.label || 'SWIPE · SLIDE';
-      cueSub.textContent = 'High laser curtain ahead';
+      cueSub.textContent = currentAct === 1 ? 'Swing past laser fan' : 'Slide under laser arch';
     } else if (nextCue.type === 'freeze') {
       cueIcon.textContent = '◆';
-      cueTitle.textContent = nextCue.label || 'HOLD · STATUE';
-      cueSub.textContent = 'Security spotlight incoming';
+      cueTitle.textContent = nextCue.label || 'HOLD · FREEZE';
+      cueSub.textContent = 'Golden spotlight sweeping!';
+    } else if (nextCue.type === 'crack') {
+      cueIcon.textContent = '⚙';
+      cueTitle.textContent = nextCue.label || 'TAP · CRACK LOCK';
+      cueSub.textContent = 'Snap the brass tumbler!';
     } else if (nextCue.type === 'snatch') {
       cueIcon.textContent = '♛';
       cueTitle.textContent = 'SWIPE · SNATCH CROWN!';
@@ -592,16 +625,13 @@ function updateGameplayLogic(dt) {
     cueBanner.classList.add('hidden');
   }
 
-  // End of Heist Check!
-  if (currentBeat >= currentTrack.totalBeats + 1.2) {
+  if (currentBeat >= currentTrack.totalBeats + 1.1) {
     finishHeist();
   }
 }
 
-// ---- CINEMATIC CAMERA & MAIN RENDER LOOP ----
-const camTargetPos = new THREE.Vector3();
-const camTargetLook = new THREE.Vector3();
-const camCurrentLook = new THREE.Vector3(0, 1.35, -3.5);
+// ---- CINEMATIC 4-ACT CAMERA & RENDER LOOP ----
+const camLookSmooth = new THREE.Vector3(0, 1.9, 0);
 let lastTime = performance.now();
 
 function animate(now) {
@@ -611,7 +641,6 @@ function animate(now) {
   const dt = Math.min(0.05, Math.max(0.001, rawDt));
   const time = now * 0.001;
 
-  // Lightweight rolling FPS monitor & adaptive mobile fallback
   fpsSamples.push(1 / Math.max(0.004, rawDt));
   if (fpsSamples.length > 45) {
     fpsSamples.shift();
@@ -630,78 +659,88 @@ function animate(now) {
     alarmLevel = Math.max(0, alarmLevel - dt * 1.6);
   }
 
-  // Fade judge callout cleanly
   if (judgeTimer > 0) {
     judgeTimer -= dt;
-    if (judgeTimer <= 0.18) {
-      judgePop.style.opacity = String(Math.max(0, judgeTimer / 0.18));
-    }
-    if (judgeTimer <= 0) {
-      judgePop.classList.add('hidden');
-    }
+    if (judgeTimer <= 0.18) judgePop.style.opacity = String(Math.max(0, judgeTimer / 0.18));
+    if (judgeTimer <= 0) judgePop.classList.add('hidden');
+  }
+  if (actToastTimer > 0) {
+    actToastTimer -= dt;
+    if (actToastTimer <= 0.35) actToast.style.opacity = String(Math.max(0, actToastTimer / 0.35));
+    if (actToastTimer <= 0) actToast.classList.add('hidden');
   }
 
-  // Smooth antique marble glow during Statue Freeze
   const freezeTarget = museum.actionState === 'statue' ? 1.0 : 0.0;
   freezeTint += (freezeTarget - freezeTint) * Math.min(1, dt * 8);
 
-  // Update 3D Museum & Gentleman Thief
-  museum.update(dt, time, currentBeat, mode, currentTrack, alarmLevel);
-
-  // Cinematic Camera Choreography (Steady & Clear in Play, Hero Diorama in Ready/Reveal!)
+  // Update Camera along 4-Act Cinematic Movie Path!
   if (mode === 'ready') {
-    const sway = Math.sin(time * 0.65) * 0.36;
-    // Frame entire Gentleman Thief (top hat to shoes!) cleanly ABOVE bottom track pills!
-    camTargetPos.set(0.45 + sway, 2.18 + Math.sin(time * 1.1) * 0.06, 5.35);
-    camTargetLook.set(0, 0.92, -2.2);
+    // Jaw-dropping opening vista: hovering gently inside the Ribbed Skylight Dome peering straight down at the Crown Altar!
+    const sway = Math.sin(time * 0.55) * 0.75;
+    camera.position.set(sway, 14.8 + Math.sin(time * 0.9) * 0.25, 3.6 + Math.cos(time * 0.45) * 0.45);
+    camLookSmooth.lerp(new THREE.Vector3(0, 2.2, 0), Math.min(1, dt * 5));
+    camera.lookAt(camLookSmooth);
   } else if (mode === 'playing') {
-    const beatBob = Math.abs(Math.sin(currentBeat * Math.PI)) * 0.055;
-    const slideDip = museum.actionState === 'slide' ? -0.45 : 0;
-    const vaultLift = museum.actionState === 'vault' ? 0.25 : 0;
+    const tf = museum.getPathTransform(currentBeat, currentTrack);
+    const beatBob = currentAct === 1 || currentAct === 3 ? 0 : Math.abs(Math.sin(currentBeat * Math.PI)) * 0.08;
+
+    let actionY = 0;
+    let rollZ = 0;
+    if (museum.actionState === 'vault') {
+      const p = Math.sin((museum.actionTimer / museum.actionDuration) * Math.PI);
+      actionY = currentAct === 1 ? 0 : p * 1.15;
+      rollZ = currentAct === 1 ? p * 0.22 : p * 0.06;
+    } else if (museum.actionState === 'slide') {
+      const p = Math.sin((museum.actionTimer / museum.actionDuration) * Math.PI);
+      actionY = currentAct === 1 ? 0 : -p * 0.92;
+      rollZ = p * 0.22 * museum.swipeDir;
+    }
+
     const shakeX = museum.shake > 0 ? (Math.random() - 0.5) * museum.shake : 0;
     const shakeY = museum.shake > 0 ? (Math.random() - 0.5) * museum.shake : 0;
-    const inEscape = currentBeat >= currentTrack.escapeBeat;
-    // Slight dramatic pull-back right after snatching Crown so players see the rose & soaring bell jar!
-    const snatchPull = museum.snatchSlowTimer > 0 ? 0.55 : 0;
-    camTargetPos.set(
-      0.26 + shakeX,
-      2.62 + beatBob + slideDip + vaultLift + shakeY,
-      (inEscape ? 4.45 : 4.75) + snatchPull
+
+    camera.position.lerp(
+      new THREE.Vector3(tf.pos.x + shakeX, tf.pos.y + beatBob + actionY + shakeY, tf.pos.z),
+      Math.min(1, dt * 11)
     );
-    camTargetLook.set(0, 1.16 + slideDip * 0.35, -4.4);
+    camLookSmooth.lerp(
+      new THREE.Vector3(tf.look.x, tf.look.y + actionY * 0.35, tf.look.z),
+      Math.min(1, dt * 9)
+    );
+    camera.lookAt(camLookSmooth);
+    if (Math.abs(rollZ) > 0.001) {
+      camera.rotateZ(rollZ);
+    }
   } else {
-    // Reveal Diorama Camera — frames full Thief + Moonlit Balcony / Golden Cage cleanly ABOVE bottom result card!
-    const orbit = Math.sin(time * 0.65) * 0.42;
+    // Reveal Ending Camera: True 3D Eiffel Tower Moonlit Balcony OR First-Person Golden Birdcage!
     if (isCaughtEnding) {
-      camTargetPos.set(0.28 + orbit, 1.88, 4.45);
-      camTargetLook.set(0, 0.72, 0);
+      const sway = Math.sin(time * 0.7) * 0.14;
+      camera.position.lerp(new THREE.Vector3(sway, 1.82, 3.75), Math.min(1, dt * 6));
+      camLookSmooth.lerp(new THREE.Vector3(0, 1.62, 0), Math.min(1, dt * 6));
+      camera.lookAt(camLookSmooth);
     } else {
-      camTargetPos.set(0.24 + orbit, 1.92, 4.35);
-      camTargetLook.set(0, 0.86, -0.5);
+      const sway = Math.sin(time * 0.45) * 0.25;
+      // Frame Limestone Balustrade + Full 3D Lattice Eiffel Tower + Moon + Uncropped Gloved Crown!
+      camera.position.lerp(new THREE.Vector3(sway, 2.05, 62.15), Math.min(1, dt * 6));
+      camLookSmooth.lerp(new THREE.Vector3(0.45, 3.15, 42.0), Math.min(1, dt * 6));
+      camera.lookAt(camLookSmooth);
     }
   }
 
-  camera.position.lerp(camTargetPos, Math.min(1, dt * (mode === 'playing' ? 8.5 : 4.2)));
-  camCurrentLook.lerp(camTargetLook, Math.min(1, dt * 7.5));
-  camera.lookAt(camCurrentLook);
+  museum.update(dt, time, currentBeat, mode, currentTrack, alarmLevel);
 
-  // Every-2nd-frame shadow map updates for locked mobile framerate
   frameCounter++;
   if (frameCounter % 2 === 1) {
     renderer.shadowMap.needsUpdate = true;
   }
 
-  postfx.render(sceneOrMuseum(), camera, alarmLevel, freezeTint, adaptiveReduced);
+  postfx.render(museum.scene, camera, alarmLevel, freezeTint, adaptiveReduced);
 }
 
-function sceneOrMuseum() {
-  return museum.scene;
-}
-
-// Read-only telemetry hook for automated QA verification
 window.__BEAT_HEIST__ = {
   getState: () => ({
     mode,
+    act: currentAct,
     trackIndex,
     trackName: currentTrack.name,
     beat: Number(currentBeat.toFixed(2)),
@@ -717,23 +756,10 @@ window.__BEAT_HEIST__ = {
     caught: isCaughtEnding,
     actionState: museum.actionState,
     crownStolen: museum.crownStolen,
+    unlockedTumblers: museum.unlockedTumblers,
     fps: Math.round(currentFps),
     useHDR: postfx.useHDR,
-    adaptiveReduced,
   }),
-  getNextEvent: () => {
-    for (let i = 0; i < museum.obstacles.length; i++) {
-      const o = museum.obstacles[i];
-      if (!o.userData.resolved) {
-        return {
-          type: o.userData.event.type,
-          beat: o.userData.event.beat,
-          dur: o.userData.event.dur || 0,
-        };
-      }
-    }
-    return null;
-  },
 };
 
 requestAnimationFrame(animate);
